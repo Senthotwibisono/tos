@@ -34,6 +34,8 @@ class Extend extends Model
         'piutang_at',
         'lunas',
         'lunas_at',
+        'lunas_id',
+        'piutang_id',
         'expired_date',
         'discount',
         'invoice_date',
@@ -48,6 +50,16 @@ class Extend extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'cust_id', 'id');
+    }
+
+    public function user_lunas()
+    {
+        return $this->belongsTo(User::class, 'lunas_id', 'id');
+    }
+
+    public function user_piutang()
+    {
+        return $this->belongsTo(User::class, 'lunas_id', 'id');
     }
 
     public function Form()

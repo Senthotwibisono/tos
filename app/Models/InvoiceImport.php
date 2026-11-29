@@ -37,6 +37,8 @@ class InvoiceImport extends Model
         'piutang',
         'lunas',
         'lunas_at',
+        'lunas_id',
+        'piutang_id',
         'expired_date',
         'do_no',
         'last_expired_date',
@@ -62,5 +64,15 @@ class InvoiceImport extends Model
     public function service()
     {
         return $this->belongsTo(OrderService::class, 'os_id', 'id');
+    }
+
+    public function user_lunas()
+    {
+        return $this->belongsTo(User::class, 'lunas_id', 'id');
+    }
+
+    public function user_piutang()
+    {
+        return $this->belongsTo(User::class, 'lunas_id', 'id');
     }
 }

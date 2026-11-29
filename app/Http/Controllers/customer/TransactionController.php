@@ -362,7 +362,8 @@ class TransactionController extends Controller
                 $piutangAt = ($lunas == 'P') ? ($import->piutang_at ? $import->piutang_at : Carbon::now()) : $import->piutang_at ;
                 $lunasAt = ($lunas == 'Y') ? ($import->lunas_at ? $import->lunas_at : Carbon::now()) : $import->lunas_at;
                 $invoiceDate = $import->invoice_date ? $import->invoice_date : (($lunas == 'Y') ? $lunasAt : $piutangAt);
-    
+                $lunasId = ($lunas == 'Y') ? ($import->lunas_id ? $import->lunas_id : (Auth::user()->id ?? 0)) : $import->lunas_id;
+                $piutangId = ($lunas == 'P') ? ($import->piutang_id ? $import->piutang_id : (Auth::user()->id ?? 0)) : $import->piutang_id;
                 $containerInvoice = Container::where('form_id', $import->form_id)->get();
                 $bigOS = OS::where('id', $import->os_id)->first();
                 foreach ($containerInvoice as $cont) {
@@ -406,13 +407,15 @@ class TransactionController extends Controller
                     });
                 }
                 
-                DB::transaction(function() use($import, $noInvoice, $lunas, $lunasAt, $piutangAt, $invoiceDate){
+                DB::transaction(function() use($import, $noInvoice, $lunas, $lunasAt, $piutangAt, $invoiceDate, $lunasId, $piutangId){
                     $import->update([
                         'lunas' => $lunas,
                         'inv_no'=>$noInvoice,
                         'lunas_at' => $lunasAt,
                         'piutang_at' => $piutangAt,
                         'invoice_date'=> $invoiceDate,
+                        'lunas_id' => $lunasId,
+                        'piutang_id' => $piutangId
                     ]);
                 });
             }
@@ -460,7 +463,8 @@ class TransactionController extends Controller
                 $piutangAt = ($lunas == 'P') ? ($extend->piutang_at ? $extend->piutang_at : Carbon::now()) : $extend->piutang_at ;
                 $lunasAt = ($lunas == 'Y') ? ($extend->lunas_at ? $extend->lunas_at : Carbon::now()) : $extend->lunas_at;
                 $invoiceDate = $extend->invoice_date ? $extend->invoice_date : (($lunas == 'Y') ? $lunasAt : $piutangAt);
-
+                $lunasId = ($lunas == 'Y') ? ($extend->lunas_id ? $extend->lunas_id : (Auth::user()->id ?? 0)) : $extend->lunas_id;
+                $piutangId = ($lunas == 'p') ? ($extend->piutang_id ? $extend->piutang_id : (Auth::user()->id ?? 0)) : $extend->piutang_id;
 
                 $noInvoice = ($extend->inv_no) ? $extend->inv_no : 'DS-'.$this->getNextInvoiceExtend();
                 $containerInvoice = Container::where('form_id', $extend->form_id)->get();
@@ -516,13 +520,15 @@ class TransactionController extends Controller
                     });
                 }
                 
-                DB::transaction(function() use($extend, $noInvoice, $lunas, $lunasAt, $piutangAt, $invoiceDate){
+                DB::transaction(function() use($extend, $noInvoice, $lunas, $lunasAt, $piutangAt, $invoiceDate, $lunasId, $piutangId){
                     $extend->update([
                         'lunas' => $lunas,
                         'inv_no'=>$noInvoice,
                         'lunas_at' => $lunasAt,
                         'piutang_at' => $piutangAt,
                         'invoice_date'=> $invoiceDate,
+                        'lunas_id' => $lunasId,
+                        'piutang_id' => $piutangId
                     ]);
                 });
             }
@@ -574,6 +580,9 @@ class TransactionController extends Controller
                 $piutangAt = ($lunas == 'P') ? ($export->piutang_at ? $export->piutang_at : Carbon::now()) : $export->piutang_at ;
                 $lunasAt = ($lunas == 'Y') ? ($export->lunas_at ? $export->lunas_at : Carbon::now()) : $export->lunas_at;
                 $invoiceDate = $export->invoice_date ? $export->invoice_date : (($lunas == 'Y') ? $lunasAt : $piutangAt);
+                $lunasId = ($lunas == 'Y') ? ($export->lunas_id ? $export->lunas_id : (Auth::user()->id ?? 0)) : $export->lunas_id;
+                $piutangId = ($lunas == 'P') ? ($export->piutang_id ? $export->piutang_id : (Auth::user()->id ?? 0)) : $export->piutang_id;
+                // var_dump(Auth::user()->id);
                 $containerInvoice = Container::where('form_id', $export->form_id)->get();
                 $bigOS = OS::where('id', $export->os_id)->first();
                 foreach ($containerInvoice as $cont) {
@@ -615,13 +624,15 @@ class TransactionController extends Controller
                     });
                 }
                 
-                DB::transaction(function() use($export, $noInvoice, $lunas, $lunasAt, $piutangAt, $invoiceDate){
+                DB::transaction(function() use($export, $noInvoice, $lunas, $lunasAt, $piutangAt, $invoiceDate, $lunasId, $piutangId){
                     $export->update([
                         'lunas' => $lunas,
                         'inv_no'=>$noInvoice,
                         'lunas_at' => $lunasAt,
                         'piutang_at' => $piutangAt,
                         'invoice_date'=> $invoiceDate,
+                        'lunas_id' => $lunasId,
+                        'piutang_id' => $piutangId
                     ]);
                 });
             }

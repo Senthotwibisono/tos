@@ -52,6 +52,8 @@ class InvoiceHeaderStevadooring extends Model
         'lunas_at',
         'piutang_at',
         'lunas',
+        'lunas_id',
+        'piutang_id',
         'status',
         'invoice_date',
         'materai_id',
@@ -67,5 +69,15 @@ class InvoiceHeaderStevadooring extends Model
     public function rbm()
     {
         return $this->belongsTo(RBM::class, 'rbm_id', 'id');
+    }
+
+    public function user_lunas()
+    {
+        return $this->belongsTo(User::class, 'lunas_id', 'id');
+    }
+
+    public function user_piutang()
+    {
+        return $this->belongsTo(User::class, 'lunas_id', 'id');
     }
 }

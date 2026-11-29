@@ -488,7 +488,8 @@ class CustomerExtendController extends CustomerMainController
             $singleJob = $oldJob->sortBy('active_to')->first();
             $discDate = Carbon::parse($singleJob->active_to)->format('Y-m-d');
 
-            $items = Item::whereIn('container_key', $oldJob->pluck('container_key'))->whereIn('job_no', $oldJob->pluck('job_no'))->get();
+            // $items = Item::whereIn('container_key', $oldJob->pluck('container_key'))->whereIn('job_no', $oldJob->pluck('job_no'))->get();
+            $items = Item::whereIn('container_key', $oldJob->pluck('container_key'))->get();
             // dd($items, $oldJob->pluck('container_key'));
             if ($items->isEmpty()) {
                 return response()->json([

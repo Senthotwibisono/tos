@@ -1283,6 +1283,7 @@ class StevadooringController extends Controller
                 'invoice_no' => $invoiceNo,
                 'lunas' => 'Y',
                 'lunas_at'=> Carbon::now(),
+                'lunas_id'=> Auth::user()->id,
                 'invoice_date' => $invoiceDate,
             ]);
 
@@ -1313,6 +1314,7 @@ class StevadooringController extends Controller
                 'invoice_no' => $invoiceNo,
                 'lunas' => 'P',
                 'piutang_at'=> Carbon::now(),
+                'piutang_id'=> Auth::user()->id,
                 'invoice_date'=> Carbon::now(),
             ]);
 

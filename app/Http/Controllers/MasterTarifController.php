@@ -957,306 +957,320 @@ class MasterTarifController extends Controller
     // }   
 
     
-    public function parseDoPdf(Request $request)    
-    {   
-        $request->validate([    
-            'do_pdf' => 'required|file|max:10240',  
-        ]); 
-        
-        $file = $request->file('do_pdf');   
-        
-        if (!$file || !$file->isValid()) {  
-            return response()->json([   
-                'message' => 'File PDF gagal diunggah atau tidak valid.',   
-            ], 422);    
-        }   
-        
-        // Validasi ekstensi dan signature PDF. 
-        if (    
-            strtolower($file->getClientOriginalExtension()) !== 'pdf' ||    
-            file_get_contents($file->getRealPath(), false, null, 0, 5) !== '%PDF-'  
-        ) { 
-            return response()->json([   
-                'message' => 'File harus berupa PDF yang valid.',   
-            ], 422);    
-        }   
-        
-        try {   
-            // 1. Ekstrak teks langsung dari PDF.   
-            $parser = new Parser(); 
-            $pdf = $parser->parseFile($file->getRealPath());    
-            $text = $pdf->getText();    
-        
-            $text = str_replace("\0", '', $text);   
-            $text = preg_replace('/[ \t]+/', ' ', $text);   
-        
-            // 2. OCR jika teks PDF kosong atau informasi penting tidak lengkap.    
-            $upperText = strtoupper($text); 
-        
-            $hasDoOrBl = preg_match(    
-                '/(?:DO-[A-Z0-9-]+|DELIVERY\s+ORDER|\b(?:B[\/I.]?\s*L|BIL)\s*(?:NO\.?|NUMBER)\s*:|\bNOMOR\s+BL\s*:)/i', 
-                $text   
-            );  
-        
-            $hasContainer = preg_match( 
-                '/[A-Z]{3,4}\s*\d{7}/i',    
-                $upperText  
-            );  
-        
-            if (trim($text) === '' || !$hasDoOrBl || !$hasContainer) {  
-                $ocrText = $this->extractTextWithOcr($file->getRealPath()); 
-        
-                $ocrText = str_replace("\0", '', $ocrText); 
-                $ocrText = preg_replace('/[ \t]+/', ' ', $ocrText); 
-        
-                // Gabungkan teks asli dan OCR agar informasi tidak hilang. 
-                $text = $text . "\n" . $ocrText;    
-            }   
-        
-            // Normalisasi teks.    
-            $upperText = strtoupper($text); 
-        
-            $normalizedText = preg_replace('/\s+/', ' ', $upperText);   
-        
-            // Normalisasi karakter OCR yang sering tertukar.   
-            // Tidak melakukan penggantian global agar nomor tidak berubah. 
-        
-            // 3. Ambil nomor DO dan BL.    
-            $doNo = null;   
-            $blNo = null;   
-        
-            // A. Nomor DO dengan awalan DO.    
-            if (preg_match( 
-                '/\b(DO[-\s]?[A-Z0-9-]{5,})\b/i',   
-                $normalizedText,    
-                $m  
-            )) {    
-                $doNo = strtoupper(preg_replace('/\s+/', '', $m[1]));   
-            }   
-        
-            // B. Nomor DO berupa angka.    
-            // Contoh Samudera: 0046091.    
-            if (!$doNo) {   
-                if (preg_match( 
-                    '/^\s*(\d{7,10})\s*$/m',    
-                    $text,  
-                    $m  
-                )) {    
-                    $doNo = trim($m[1]);    
-                }   
-            }   
-        
-            // C. Nomor BL format Samudera. 
-            // B/L No.: ICLK063AJKTPNK2606271   
-            // BIL No,: ICLKO63AJKTPNK260627 1  
-            if (preg_match( 
-                '/\bB\s*[\/I|.]?\s*L\s*(?:NO\.?|NUMBER)\s*[:.,]?\s*([A-Z0-9][A-Z0-9\s-]{8,})/i',    
-                $normalizedText,    
-                $m  
-            )) {    
-                $candidate = strtoupper($m[1]); 
-        
-                // Hapus spasi dan karakter pemisah.    
-                $candidate = preg_replace('/[\s\-:.,]+/', '', $candidate);  
-        
-                // Ambil kandidat nomor BL. 
-                if (preg_match( 
-                    '/^([A-Z0-9]{10,30})/', 
-                    $candidate, 
-                    $blMatch    
-                )) {    
-                    $blNo = $blMatch[1];    
-                }   
-            }   
-        
-            // D. Format normal: No. BL : SUBPNKIDL352602   
-            if (!$blNo && preg_match(   
-                '/\bNO\.?\s*BL\s*[:.]?\s*([A-Z0-9][A-Z0-9\s-]{5,})/i',  
-                $normalizedText,    
-                $m  
-            )) {    
-                $candidate = preg_replace('/[\s\-:.,]+/', '', $m[1]);   
-        
-                if (preg_match('/^([A-Z0-9]{5,30})/', $candidate, $blMatch)) {  
-                    $blNo = $blMatch[1];    
-                }   
-            }   
-        
-            // E. Format OCR terbalik.  
-            // :SUBPNKIDL352602 No. BL  
-            if (!$blNo && preg_match(   
-                '/([A-Z]{3,}[A-Z0-9-]*\d{4,})\s*NO\.?\s*BL\b/i',    
-                $normalizedText,    
-                $m  
-            )) {    
-                $blNo = strtoupper( 
-                    preg_replace('/[\s\-]+/', '', $m[1])    
-                );  
-            }   
-        
-            // F. Format Nomor BL.  
-            if (!$blNo && preg_match(   
-                '/NOMOR\s+BL\s*[:.]?\s*([A-Z0-9-]{5,})/i',  
-                $normalizedText,    
-                $m  
-            )) {    
-                $blNo = strtoupper(trim($m[1]));    
-            }   
-        
-            // G. Fallback nomor BL sebagai nomor DO.   
-            if (!$doNo && $blNo) {  
-                $doNo = $blNo;  
-            }   
-        
-            // 5. Ambil nomor container.    
-            $containers = [];   
-        
-            // Cari nomor container standar.    
-            preg_match_all( 
-                '/\b([A-Z]{4})\s*(\d{7})\b/i',  
-                $upperText, 
-                $containerMatches,  
-                PREG_SET_ORDER  
-            );  
-        
-            foreach ($containerMatches as $match) { 
-                $prefix = strtoupper($match[1]);    
-                $number = $match[2];    
-        
-                // Koreksi kesalahan OCR yang diketahui.    
-                if ($prefix === 'IRFSU') {  
-                    $prefix = 'RFSU';   
-                } elseif ($prefix === 'NYIKU') {    
-                    $prefix = 'NYKU';   
-                }   
-        
-                if ($prefix === 'TANK' || $prefix === 'CUBE') { 
-                    continue;   
-                }   
-        
-                $container = $prefix . $number; 
-        
-                if (preg_match('/^[A-Z]{4}\d{7}$/', $container)) {  
-                    $containers[] = $container; 
-                }   
-            }   
-        
-            // Tambahan: OCR terkadang menghilangkan huruf pertama. 
-            // Contoh TCLU3904123 terbaca CLU3904123.   
-            if (preg_match_all( 
-                '/\bCLU\s*(\d{7})\b/i', 
-                $upperText, 
-                $partialMatches,    
-                PREG_SET_ORDER  
-            )) {    
-                foreach ($partialMatches as $match) {   
-                    $containers[] = 'TCLU' . $match[1]; 
-                }   
-            }   
-        
-            $containers = array_values(array_unique($containers));  
-        
-            // 6. Ambil tanggal expired.    
-            $expired = null;    
-        
-            // Format Lintas Kumala.    
-            if (    
-                preg_match( 
-                    '/Storage\s+Masa\s+Berlaku\s*:?\s*(\d{2}[.\/-]\d{2}[.\/-]\d{4})\s*s\s*\/?\s*d\s*(\d{2}[.\/-]\d{2}[.\/-]\d{4})/i',   
-                    $text,  
-                    $m  
-                )   
-            ) { 
-                $date = str_replace(['.', '/'], '-', $m[2]);    
-        
-                $parsedDate = \DateTime::createFromFormat('!d-m-Y', $date); 
-        
-                if ($parsedDate && $parsedDate->format('d-m-Y') === $date) {    
-                    $expired = $parsedDate->format('Y-m-d');    
-                }   
-            }   
-        
-            // Format Samudera. 
-            // DO BERLAKU S/D: 22-11-2026   
-            if (    
-                $expired === null &&    
-                preg_match( 
-                    '/DO\s+BERLAKU\s+S.{0,3}D\s*:?\s*(\d{2}[-\/]\d{2}[-\/]\d{4})/i',    
-                    $text,  
-                    $m  
-                )   
-            ) { 
-                $date = str_replace('/', '-', $m[1]);   
-        
-                $parsedDate = \DateTime::createFromFormat('!d-m-Y', $date); 
-        
-                if ($parsedDate && $parsedDate->format('d-m-Y') === $date) {    
-                    $expired = $parsedDate->format('Y-m-d');    
-                }   
-            }   
-        
-            // Format Indo Container Lines. 
-            if (    
-                $expired === null &&    
-                preg_match( 
-                    '/Batas\s+Storage[\s\S]{0,100}?(\d{2}[\/-]\d{2}[\/-]\d{4})/i',  
-                    $text,  
-                    $m  
-                )   
-            ) { 
-                $date = str_replace('-', '/', $m[1]);   
-        
-                $parsedDate = \DateTime::createFromFormat('!d/m/Y', $date); 
-        
-                if ($parsedDate && $parsedDate->format('d/m/Y') === $date) {    
-                    $expired = $parsedDate->format('Y-m-d');    
-                }   
-            }   
-        
-            // 7. Validasi hasil ekstraksi. 
-            if (!$doNo || !$blNo) { 
-                \Log::warning('Nomor DO/BL tidak ditemukan', [  
-                    'file' => $file->getClientOriginalName(),   
-                    'do_no' => $doNo,   
-                    'bl_no' => $blNo,   
-                    'text' => $text,    
-                ]); 
-        
-                return response()->json([   
-                    'message' => 'Nomor DO atau BL tidak ditemukan. Periksa kualitas scan atau format PDF.',    
-                ], 422);    
-            }   
-        
-            if (empty($containers)) {   
-                \Log::warning('Nomor container tidak ditemukan', [  
-                    'file' => $file->getClientOriginalName(),   
-                    'text' => $text,    
-                ]); 
-        
-                return response()->json([   
-                    'message' => 'Nomor container tidak ditemukan pada PDF.',   
-                ], 422);    
-            }   
-        
-            // 8. Response. 
-            return response()->json([   
-                'do_no' => $doNo,   
-                'bl_no' => $blNo,   
-                'expired' => $expired,  
-                'containers' => $containers,    
-            ]); 
-        
-        } catch (\Throwable $e) {   
-            report($e); 
-        
-            return response()->json([   
-                'message' => 'PDF gagal dibaca. Pastikan PDF tidak rusak dan OCR sudah terpasang jika file berupa scan.',   
-            ], 422);    
-        }   
-    }   
-
-
-
+    
+    public function parseDoPdf(Request $request)
+    {
+        $request->validate([
+            'do_pdf' => 'required|file|max:10240',
+        ]);
+    
+        $file = $request->file('do_pdf');
+    
+        if (!$file || !$file->isValid()) {
+            return response()->json([
+                'message' => 'File PDF gagal diunggah atau tidak valid.',
+            ], 422);
+        }
+    
+        // Validasi ekstensi dan signature PDF.
+        if (
+            strtolower($file->getClientOriginalExtension()) !== 'pdf' ||
+            file_get_contents($file->getRealPath(), false, null, 0, 5) !== '%PDF-'
+        ) {
+            return response()->json([
+                'message' => 'File harus berupa PDF yang valid.',
+            ], 422);
+        }
+    
+        try {
+            // 1. Ekstrak teks langsung dari PDF.
+            $parser = new Parser();
+            $pdf = $parser->parseFile($file->getRealPath());
+            $text = $pdf->getText();
+    
+            $text = str_replace("\0", '', $text);
+            $text = preg_replace('/[ \t]+/', ' ', $text);
+    
+            // 2. OCR jika teks PDF kosong atau informasi penting tidak lengkap.
+            $upperText = strtoupper($text);
+    
+            $hasDoOrBl = preg_match(
+                '/(?:DO-[A-Z0-9-]+|DELIVERY\s+ORDER|\b(?:B[\/I.]?\s*L|BIL)\s*(?:NO\.?|NUMBER)\s*:|\bNOMOR\s+BL\s*:)/i',
+                $text
+            );
+    
+            // Regex container yang digunakan untuk pengecekan awal
+            // sekaligus pengambilan nomor container.
+            //
+            // Mendukung:
+            // ICCU2314059
+            // ICCU2314059 20 GP
+            // ICCU231405920 GP
+            $containerPattern = '/(?<![A-Z])([A-Z]{4})\s*(\d{7})(?=\d{2}\s*GP\b|\b)/i';
+    
+            $hasContainer = preg_match(
+                $containerPattern,
+                $upperText
+            );
+    
+            if (trim($text) === '' || !$hasDoOrBl || !$hasContainer) {
+                $ocrText = $this->extractTextWithOcr($file->getRealPath());
+    
+                $ocrText = str_replace("\0", '', $ocrText);
+                $ocrText = preg_replace('/[ \t]+/', ' ', $ocrText);
+    
+                // Gabungkan teks asli dan OCR agar informasi tidak hilang.
+                $text = $text . "\n" . $ocrText;
+            }
+    
+            // Normalisasi teks.
+            $upperText = strtoupper($text);
+    
+            $normalizedText = preg_replace('/\s+/', ' ', $upperText);
+    
+            // Normalisasi karakter OCR yang sering tertukar.
+            // Tidak melakukan penggantian global agar nomor tidak berubah.
+    
+            // 3. Ambil nomor DO dan BL.
+            $doNo = null;
+            $blNo = null;
+    
+            // var_dump($text);
+    
+            // A. Nomor DO dengan awalan DO.
+            if (preg_match(
+                '/\b(DO[-\s]?[A-Z0-9-]{5,})\b/i',
+                $normalizedText,
+                $m
+            )) {
+                $doNo = strtoupper(preg_replace('/\s+/', '', $m[1]));
+            }
+    
+            // B. Nomor DO berupa angka.
+            // Contoh Samudera: 0046091.
+            if (!$doNo) {
+                if (preg_match(
+                    '/^\s*(\d{7,10})\s*$/m',
+                    $text,
+                    $m
+                )) {
+                    $doNo = trim($m[1]);
+                }
+            }
+    
+            // C. Nomor BL format Samudera.
+            // B/L No.: ICLK063AJKTPNK2606271
+            // BIL No,: ICLKO63AJKTPNK260627 1
+            if (preg_match(
+                '/\bB\s*[\/I|.]?\s*L\s*(?:NO\.?|NUMBER)\s*[:.,]?\s*([A-Z0-9][A-Z0-9\s-]{8,})/i',
+                $normalizedText,
+                $m
+            )) {
+                $candidate = strtoupper($m[1]);
+    
+                // Hapus spasi dan karakter pemisah.
+                $candidate = preg_replace('/[\s\-:.,]+/', '', $candidate);
+    
+                // Ambil kandidat nomor BL.
+                if (preg_match(
+                    '/^([A-Z0-9]{10,30})/',
+                    $candidate,
+                    $blMatch
+                )) {
+                    $blNo = $blMatch[1];
+                }
+            }
+    
+            // D. Format normal: No. BL : SUBPNKIDL352602
+            if (!$blNo && preg_match(
+                '/\bNO\.?\s*BL\s*[:.]?\s*([A-Z0-9][A-Z0-9\s-]{5,})/i',
+                $normalizedText,
+                $m
+            )) {
+                $candidate = preg_replace('/[\s\-:.,]+/', '', $m[1]);
+    
+                if (preg_match('/^([A-Z0-9]{5,30})/', $candidate, $blMatch)) {
+                    $blNo = $blMatch[1];
+                }
+            }
+    
+            // E. Format OCR terbalik.
+            // :SUBPNKIDL352602 No. BL
+            if (!$blNo && preg_match(
+                '/([A-Z]{3,}[A-Z0-9-]*\d{4,})\s*NO\.?\s*BL\b/i',
+                $normalizedText,
+                $m
+            )) {
+                $blNo = strtoupper(
+                    preg_replace('/[\s\-]+/', '', $m[1])
+                );
+            }
+    
+            // F. Format Nomor BL.
+            if (!$blNo && preg_match(
+                '/NOMOR\s+BL\s*[:.]?\s*([A-Z0-9-]{5,})/i',
+                $normalizedText,
+                $m
+            )) {
+                $blNo = strtoupper(trim($m[1]));
+            }
+    
+            // G. Fallback nomor BL sebagai nomor DO.
+            if ($blNo && $blNo !== 'PEMILIK') {
+                $doNo = $blNo;
+            }
+    
+            if ($blNo == 'PEMILIK') {
+                $blNo = $doNo;
+            }
+    
+            // 5. Ambil nomor container.
+            $containers = [];
+    
+            // Cari nomor container standar.
+            // Termasuk nomor yang langsung tersambung dengan Size 20 GP.
+            preg_match_all(
+                $containerPattern,
+                $upperText,
+                $containerMatches,
+                PREG_SET_ORDER
+            );
+    
+            foreach ($containerMatches as $match) {
+                $prefix = strtoupper($match[1]);
+                $number = $match[2];
+    
+                // Koreksi kesalahan OCR yang diketahui.
+                if ($prefix === 'IRFSU') {
+                    $prefix = 'RFSU';
+                } elseif ($prefix === 'NYIKU') {
+                    $prefix = 'NYKU';
+                }
+    
+                if ($prefix === 'TANK' || $prefix === 'CUBE') {
+                    continue;
+                }
+    
+                $container = $prefix . $number;
+    
+                if (preg_match('/^[A-Z]{4}\d{7}$/', $container)) {
+                    $containers[] = $container;
+                }
+            }
+    
+            // Tambahan: OCR terkadang menghilangkan huruf pertama.
+            // Contoh TCLU3904123 terbaca CLU3904123.
+            if (preg_match_all(
+                '/\bCLU\s*(\d{7})(?=\d{2}\s*GP\b|\b)/i',
+                $upperText,
+                $partialMatches,
+                PREG_SET_ORDER
+            )) {
+                foreach ($partialMatches as $match) {
+                    $containers[] = 'TCLU' . $match[1];
+                }
+            }
+    
+            $containers = array_values(array_unique($containers));
+    
+            // 6. Ambil tanggal expired.
+            $expired = null;
+    
+            // Format Lintas Kumala.
+            if (
+                preg_match(
+                    '/Storage\s+Masa\s+Berlaku\s*:?\s*(\d{2}[.\/-]\d{2}[.\/-]\d{4})\s*s\s*\/?\s*d\s*(\d{2}[.\/-]\d{2}[.\/-]\d{4})/i',
+                    $text,
+                    $m
+                )
+            ) {
+                $date = str_replace(['.', '/'], '-', $m[2]);
+    
+                $parsedDate = \DateTime::createFromFormat('!d-m-Y', $date);
+    
+                if ($parsedDate && $parsedDate->format('d-m-Y') === $date) {
+                    $expired = $parsedDate->format('Y-m-d');
+                }
+            }
+    
+            // Format Samudera.
+            // DO BERLAKU S/D: 22-11-2026
+            if (
+                $expired === null &&
+                preg_match(
+                    '/DO\s+BERLAKU\s+S.{0,3}D\s*:?\s*(\d{2}[-\/]\d{2}[-\/]\d{4})/i',
+                    $text,
+                    $m
+                )
+            ) {
+                $date = str_replace('/', '-', $m[1]);
+    
+                $parsedDate = \DateTime::createFromFormat('!d-m-Y', $date);
+    
+                if ($parsedDate && $parsedDate->format('d-m-Y') === $date) {
+                    $expired = $parsedDate->format('Y-m-d');
+                }
+            }
+    
+            // Format Indo Container Lines.
+            if (
+                $expired === null &&
+                preg_match(
+                    '/Batas\s+Storage[\s\S]{0,100}?(\d{2}[\/-]\d{2}[\/-]\d{4})/i',
+                    $text,
+                    $m
+                )
+            ) {
+                $date = str_replace('-', '/', $m[1]);
+    
+                $parsedDate = \DateTime::createFromFormat('!d/m/Y', $date);
+    
+                if ($parsedDate && $parsedDate->format('d/m/Y') === $date) {
+                    $expired = $parsedDate->format('Y-m-d');
+                }
+            }
+    
+            // 7. Validasi hasil ekstraksi.
+            if (!$doNo || !$blNo) {
+                \Log::warning('Nomor DO/BL tidak ditemukan', [
+                    'file' => $file->getClientOriginalName(),
+                    'do_no' => $doNo,
+                    'bl_no' => $blNo,
+                    'text' => $text,
+                ]);
+    
+                return response()->json([
+                    'message' => 'Nomor DO atau BL tidak ditemukan. Periksa kualitas scan atau format PDF.',
+                ], 422);
+            }
+    
+            if (empty($containers)) {
+                \Log::warning('Nomor container tidak ditemukan', [
+                    'file' => $file->getClientOriginalName(),
+                    'text' => $text,
+                ]);
+    
+                return response()->json([
+                    'message' => 'Nomor container tidak ditemukan pada PDF.',
+                ], 422);
+            }
+    
+            // 8. Response.
+            return response()->json([
+                'do_no' => $doNo,
+                'bl_no' => $blNo,
+                'expired' => $expired,
+                'containers' => $containers,
+            ]);
+    
+        } catch (\Throwable $e) {
+            report($e);
+    
+            return response()->json([
+                'message' => 'PDF gagal dibaca. Pastikan PDF tidak rusak dan OCR sudah terpasang jika file berupa scan.',
+            ], 422);
+        }
+    }
 
     
     private function extractTextWithOcr(string $pdfPath): string

@@ -38,6 +38,8 @@ class InvoiceExport extends Model
         'piutang',
         'lunas',
         'lunas_at',
+        'lunas_id',
+        'piutang_id',
         'expired_date',
         'booking_no',
         'invoice_date',
@@ -62,5 +64,15 @@ class InvoiceExport extends Model
     public function Form()
     {
         return $this->belongsTo(InvoiceForm::class, 'form_id', 'id');
+    }
+
+    public function user_lunas()
+    {
+        return $this->belongsTo(User::class, 'lunas_id', 'id');
+    }
+
+    public function user_piutang()
+    {
+        return $this->belongsTo(User::class, 'lunas_id', 'id');
     }
 }

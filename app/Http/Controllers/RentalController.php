@@ -672,6 +672,7 @@ class RentalController extends Controller
             'lunas' => 'Y',
             'inv_no'=>$invoiceNo,
             'lunas_at'=> Carbon::now(),
+            'lunas_id'=> Auth::user()->id,
             'invoice_date'=> $invDate,
         ]);
 
@@ -712,6 +713,7 @@ class RentalController extends Controller
             'lunas' => 'P',
             'inv_no'=>$invoiceNo,
             'piutang_at'=> Carbon::now(),
+            'piutang_id'=> Auth::user()->id,
             'invoice_date'=> Carbon::now(),
         ]);
 
