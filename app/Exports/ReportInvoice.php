@@ -51,7 +51,7 @@ class ReportInvoice implements FromCollection, WithMapping, WithHeadings, Should
         $voyKapal = $invoice->Form->Kapal->voy_out ?? 'N/A';
         $kapal = $namaKapal . '/' . $voyKapal;
         $no = $this->invoices->search($invoice) + 1;
-        
+        $lunasId = $invoice->lunas_id === null ? null : ($invoice->lunas_id == 0 ? 'Dibayar Otomatis dengan Virtual Account' : ($invoice->user_lunas->name ?? 'User not Found'));
         return [
             $no,
             $invoice->invoice_date,
@@ -70,6 +70,7 @@ class ReportInvoice implements FromCollection, WithMapping, WithHeadings, Should
             ($invoice->pajak),
             ($invoice->grand_total),
             $invoice->order_by,
+            $lunasId,
             $invoice->va ?? '',
             $status      
         ];
@@ -95,6 +96,7 @@ class ReportInvoice implements FromCollection, WithMapping, WithHeadings, Should
             'PPN',
             'Grand Total',
             'Dibuat Oleh',
+            'Lunas Oleh',
             'Virtual Account',
             'Status'
         ];

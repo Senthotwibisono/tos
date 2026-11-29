@@ -62,6 +62,7 @@ class ReportExtend implements FromCollection, WithMapping, WithHeadings, ShouldA
 
         $pajak = ($invoice->total * 11) /100;
         $grand = $pajak + $invoice->total;
+        $lunasId = $invoice->lunas_id === null ? null : ($invoice->lunas_id == 0 ? 'Dibayar Otomatis dengan Virtual Account' : ($invoice->user_lunas->name ?? 'User not Found'));
         return [
             $no,
             $invoice->order_date,
@@ -81,6 +82,7 @@ class ReportExtend implements FromCollection, WithMapping, WithHeadings, ShouldA
             ($pajak),
             ($grand),
             $invoice->order_by ?? '',
+            $lunasId,
             $invoice->va ?? '',
             $status         
         ];
@@ -107,6 +109,7 @@ class ReportExtend implements FromCollection, WithMapping, WithHeadings, ShouldA
             'PPN',
             'Total',
             'Dibuat Oleh',
+            'Lunas Oleh',
             'Virtual Account',
             'Status'
         ];

@@ -62,6 +62,7 @@ class ReportInvoiceAllExport implements FromCollection, WithMapping, WithHeading
             ($invoice['pajak']),
             ($invoice['grand_total']),
             $invoice['order_by'],
+            $invoice['lunas_oleh'],
              "'" . $invoice['va'],
             $status
         ];
@@ -84,6 +85,7 @@ class ReportInvoiceAllExport implements FromCollection, WithMapping, WithHeading
             'PPN',
             'Grand Total',
             'Dibuat Oleh',
+            'Lunas Oleh',
             'Virtual Account',
             'Status'
         ];
