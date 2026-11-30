@@ -130,7 +130,7 @@
                         <a type="button" href="/invoice/stevadooring-{{$header->id}}" target="_blank" class="btn btn-sm btn-primary text-white"><i class="fa fa-dollar"></i></a>
                       </td>
                       @endif
-                      @if(($header->lunas === "Y") && ($header->grand_total >= 5000000))
+                      @if((in_array( $header->lunas,['Y', 'P'])) && ($header->grand_total >= 5000000))
                       <td>
                       <button class="btn btn-danger" data-type="S" data-id="{{$header->id}}" onClick="materai(this)">Materai</button>
                       </td>
