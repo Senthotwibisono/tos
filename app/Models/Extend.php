@@ -44,7 +44,8 @@ class Extend extends Model
         'va',
         'materai_id',
         'sn',
-        'image_materai'
+        'image_materai',
+        'status_cancel'
     ];
     
     public function customer()

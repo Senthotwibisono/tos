@@ -193,6 +193,9 @@
             <li class="submenu-item ">
               <a href="{{ route('invoiceService.system.userIndex')}}" class='submenu-link'>Invoice User Management</a>
             </li>
+            <li class="submenu-item ">
+              <a href="{{ route('invoiceService.cancel.index')}}" class='submenu-link'>Cancel Invoice</a>
+            </li>
           </ul>
         </div>
       </div>

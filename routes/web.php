@@ -1385,10 +1385,16 @@ Route::prefix('/invoiceService')->controller(ServiceController::class)->group(fu
     Route::post('/searchToPay', 'searchToPay')->name('invoiceService.getData.searchToPay');
     Route::post('/pay', 'manualPayment')->name('invoiceService.pay.manualPayment');
     Route::post('/cancelInovice', 'cancelInvoice')->name('invoiceService.cancel.CancelInvoice');
+    Route::post('/ajukanCancel', 'ajukanCancel')->name('invoiceService.cancel.ajukanCancel');
     // Virtual Account
     Route::prefix('/virtual-account')->group(function(){
       Route::post('/create', 'createVA')->name('invoiceService.va.create');
     });
+  });
+  Route::middleware('permission:cancel_invoice')->prefix('/cancel')->name('invoiceService.cancel.')->group(function(){
+    Route::get('/index', 'indexCancel')->name('index');
+    Route::get('/data', 'dataCancel')->name('data');
+    Route::post('/post', 'postCancel')->name('post');
   });
 });
 

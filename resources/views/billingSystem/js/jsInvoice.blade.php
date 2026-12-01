@@ -212,6 +212,161 @@
                 if (response.ok) {
                     const hasil = await response.json();
                     if (hasil.success) {
+                        // successHasil(hasil);
+                        $('#cancelModal').modal('show');
+                        $('#cancelModal #id_cancel').val(hasil.data.id);
+                        $('#cancelModal #type_cancel').val(type);
+                        $('#cancelModal #proforma_cancel').val(hasil.data.proforma_no);
+
+                    }else{
+                        errorHasil(hasil);
+                    }
+                }else{
+                    errorResponse(response);
+                }
+            }else{
+                return;
+            }
+        });
+    }
+
+    async function ajukan(event) {
+        Swal.fire({
+            icon:'warning',
+            title: 'Apakah anda yakin?',
+            text: 'Jika invoice dicancel, butuh waktu dalam pemulihan invoice',
+            showCancelButton: true,
+        }).then(async(result) =>{
+            if (result.isConfirmed) {
+                showLoading();
+                const id = document.getElementById('id_cancel').value;
+                const type = document.getElementById('type_cancel').value;
+                const alasan_pengajuan = document.getElementById('alasan_pengajuan').value;
+                const data = {
+                    id : id,
+                    type : type,
+                    alasan_pengajuan : alasan_pengajuan,
+                };
+                console.log(data);
+                const url = "{{ route('invoiceService.cancel.ajukanCancel')}}";
+                const response = await fetch(url, {
+                    method : 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                    },
+                    body: JSON.stringify(data),
+                });
+                hideLoading();
+                if (response.ok) {
+                    const hasil = await response.json();
+                    if (hasil.success) {
+                        successHasil(hasil);
+                    }else{
+                        errorHasil(hasil);
+                    }
+                }else{
+                    errorResponse(response);
+                }
+            }else{
+                return;
+            }
+        });
+    }
+    async function tolakInvoice(button) {
+        showLoading();
+        $('#penolakanModal').modal('show');
+        $('#penolakanModal #id_penolakan').val(button.dataset.id);
+        $('#penolakanModal #type_penolakan').val(button.dataset.type);
+        $('#penolakanModal #proforma_penolakan').val(button.dataset.proforma);
+        hideLoading();
+    }
+    async function terimaInvoice(button) {
+        showLoading();
+        $('#persetujuanModal').modal('show');
+        $('#persetujuanModal #id_persetujuan').val(button.dataset.id);
+        $('#persetujuanModal #type_persetujuan').val(button.dataset.type);
+        $('#persetujuanModal #proforma_persetujuan').val(button.dataset.proforma);
+        hideLoading();
+    }
+
+    async function persetujuan() {
+        Swal.fire({
+            icon:'warning',
+            title: 'Apakah anda yakin?',
+            text: 'Jika invoice dicancel, butuh waktu dalam pemulihan invoice',
+            showCancelButton: true,
+        }).then(async(result) =>{
+            if (result.isConfirmed) {
+                showLoading();
+                const id = document.getElementById('id_persetujuan').value;
+                const type = document.getElementById('type_persetujuan').value;
+                const remark = document.getElementById('remark_persetujuan').value;
+                const data = {
+                    id : id,
+                    type : type,
+                    remark : remark,
+                    status: 'Y'
+                };
+                console.log(data);
+                const url = "{{ route('invoiceService.cancel.post')}}";
+                const response = await fetch(url, {
+                    method : 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                    },
+                    body: JSON.stringify(data),
+                });
+                hideLoading();
+                if (response.ok) {
+                    const hasil = await response.json();
+                    if (hasil.success) {
+                        successHasil(hasil);
+                    }else{
+                        errorHasil(hasil);
+                    }
+                }else{
+                    errorResponse(response);
+                }
+            }else{
+                return;
+            }
+        });
+    }
+
+    async function penolakan() {
+        Swal.fire({
+            icon:'warning',
+            title: 'Apakah anda yakin?',
+            text: 'Jika invoice dicancel, butuh waktu dalam pemulihan invoice',
+            showCancelButton: true,
+        }).then(async(result) =>{
+            if (result.isConfirmed) {
+                showLoading();
+                const id = document.getElementById('id_penolakan').value;
+                const type = document.getElementById('type_penolakan').value;
+                const remark = document.getElementById('remark_penolakan').value;
+                const data = {
+                    id : id,
+                    type : type,
+                    remark : remark,
+                    status: 'C'
+                };
+                console.log(data);
+                const url = "{{ route('invoiceService.cancel.post')}}";
+                const response = await fetch(url, {
+                    method : 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                    },
+                    body: JSON.stringify(data),
+                });
+                hideLoading();
+                if (response.ok) {
+                    const hasil = await response.json();
+                    if (hasil.success) {
                         successHasil(hasil);
                     }else{
                         errorHasil(hasil);

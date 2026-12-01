@@ -160,7 +160,8 @@ class InvoiceExportController extends Controller
         })
         ->addColumn('delete', function($inv){
            if ($inv->lunas != 'C') {
-                return '<button type="button" data-type="export" data-id="'.$inv->form_id.'" class="btn btn-sm btn-danger" onClick="cancelInvoice(this)"><i class="fa fa-trash"></i></button>';
+                // return '<button type="button" data-type="export" data-id="'.$inv->form_id.'" class="btn btn-sm btn-danger" onClick="cancelInvoice(this)"><i class="fa fa-trash"></i></button>';
+                return '<button type="button" data-type="export" data-id="'.$inv->id.'" class="btn btn-sm btn-danger" onClick="cancelInvoice(this)"><i class="fa fa-trash"></i></button>';
             }else {
                 return '<span class="badge bg-danger text-white">Canceled</span>';
             }

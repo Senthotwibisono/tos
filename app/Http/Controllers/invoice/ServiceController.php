@@ -28,6 +28,7 @@ use App\Models\InvoiceForm as Form;
 use App\Models\ContainerInvoice as Container;
 use App\Models\InvoiceExport;
 use App\Models\ExportDetail;
+use App\Models\CancelLog;
 
 use App\Models\Payment\RefNumber as VA;
 use App\Models\Payment\RefDetail;
@@ -492,52 +493,187 @@ class ServiceController extends Controller
         }
     }
 
+    
+    private function pembatalanImport($cancelLog)
+    {
+        try {
+            DB::transaction(function () use ($cancelLog) {  
+
+                $import = InvoiceImport::where('id', $cancelLog->invoice_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();    
+
+                $import->update([
+                    'lunas' => 'C',
+                    'invoice_date' => now(),
+                ]); 
+
+                $containers = Container::where('form_id', $import->form_id)->get(); 
+
+                foreach ($containers as $cont) {
+                    $item = Item::find($cont->container_key);   
+
+                    if (!$item) {
+                        continue;
+                    }   
+
+                    $item->update([
+                        'invoice_no' => null,
+                        'job_no' => null,
+                        'order_service' => null,
+                        'os_id' => null,
+                        'selected_do' => 'N',
+                    ]);
+                }   
+
+                ImportDetail::where('inv_id', $cancelLog->invoice_id)
+                    ->update([
+                        'lunas' => 'C'
+                    ]);
+            }); 
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Data canceled'
+            ]); 
+
+        } catch (\Throwable $th) {
+             throw new \Exception($th->getMessage());
+        }
+    }
+
+
+    
+    private function pembatalanExtend($cancelLog)
+    {
+        try {
+            DB::transaction(function () use ($cancelLog) {     
+
+                $extend = Extend::where('id', $cancelLog->invoice_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();       
+
+                $extend->update([
+                    'lunas' => 'C',
+                    'invoice_date' => now(),
+                ]);    
+
+                $containers = Container::where('form_id', $extend->form_id)->get();    
+
+                $form = Form::findOrFail($extend->form_id);    
+
+                // Tentukan model berdasarkan tipe form
+                if ($form->tipe == 'I') {      
+
+                    $invoice = InvoiceImport::findOrFail($form->do_id);
+                    $jobModel = JobImport::class;      
+
+                } elseif ($form->tipe == 'P') {    
+
+                    $invoice = Extend::findOrFail($form->do_id);
+                    $jobModel = JobExtend::class;      
+
+                } else {
+                    throw new \Exception('Tipe form tidak valid: ' . $form->tipe);
+                }      
+
+                foreach ($containers as $cont) {       
+
+                    $item = Item::find($cont->container_key);      
+
+                    if (!$item) {
+                        continue;
+                    }      
+
+                    // Cari job berdasarkan container
+                    // Query dibuat baru setiap iterasi
+                    $oldJob = $jobModel::where('inv_id', $invoice->id)
+                        ->where('container_key', $cont->container_key)
+                        ->first();     
+
+                    $item->update([
+                        'invoice_no' => $oldJob->Invoice->inv_no ?? null,
+                        'job_no' => $oldJob->job_no ?? null,
+                    ]);    
+
+                    // Reset extend flag
+                    $jobModel::where('inv_id', $invoice->id)
+                        ->where('container_key', $cont->container_key)
+                        ->update([
+                            'extend_flag' => 'N'
+                        ]);
+                }      
+
+                ExtendDetail::where('inv_id', $cancelLog->invoice_id)
+                    ->update([
+                        'lunas' => 'C'
+                    ]);
+            });    
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Data canceled'
+            ]);    
+
+        } catch (\Throwable $th) {
+            throw new \Exception($th->getMessage());
+        }
+    }
+    
+    private function pembatalanExport($cancelLog)
+    {
+        try {
+            // var_dump($cancelLog);
+            DB::transaction(function () use ($cancelLog) {  
+
+                $export = InvoiceExport::where('id', $cancelLog->invoice_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();    
+                $export->update([
+                    'lunas' => 'C',
+                    'invoice_date' => now(),
+                ]); 
+                // var_dump($export);
+                $containers = Container::where('form_id', $export->form_id)->get(); 
+                if ($containers->isNotEmpty()) {
+                    foreach ($containers as $cont) {    
+                        DB::table('item')
+                        ->where('container_key', $cont->container_key)
+                        ->update([
+                            'invoice_no' => null,
+                            'job_no' => null,
+                            'order_service' => null,
+                            'os_id' => null,
+                            'selected_do' => 'N',
+                        ]);   
+                    }   
+                }
+                ExportDetail::where('inv_id', $cancelLog->invoice_id)
+                    ->update([
+                        'lunas' => 'C'
+                    ]);
+            }); 
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Data canceled'
+            ]); 
+
+        } catch (\Throwable $th) {
+            throw new \Exception($th->getMessage());
+        }
+    }
+
     private function cancelImport($request)
     {
-        $imports = InvoiceImport::where('form_id', $request->id)->get();
-        if ($imports->isNotEmpty()) {
-            $detils = ImportDetail::where('form_id', $request->id)->get();
-            $containers = Container::where('form_id', $request->id)->get();
-            $form = Form::find($request->id);
-            try {
-                DB::transaction(function() use($request, $imports, $detils, $containers, $form) {
-                    foreach ($imports as $import) {
-                        $import->update([
-                            'lunas' => 'C',
-                            'invoice_date' => Carbon::now(),
-                        ]);
-                    }
-                    
-                    ImportDetail::where('form_id', $request->id)->update(['lunas' => 'C']);
-                   
-                    // var_dump($containers);
-                    if ($containers->isNotEmpty()) {
-                        foreach ($containers as $cont) {
-                            $item = Item::find($cont->container_key);
-                            $item->update([
-                                'invoice_no' => null,
-                                'job_no' => null,
-                                'order_service' => null,
-                                'os_id' => null,
-                                'selected_do' => 'N',
-                            ]);
-                        }
-                    }
-                    
-                    $form->update([
-                        'done' => 'C'
-                    ]);
-                });
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Data canceled'
-                ]);
-            } catch (\Throwable $th) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Something wrong in: ' . $th->getMessage(),
-                ]);
-            }
+        $import = InvoiceImport::find($request->id);
+        if ($import) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Data ditemukan',
+                'data' => $import,
+                'type' => 'import',
+            ]);
         }else {
             return response()->json([
                 'success' => false,
@@ -548,57 +684,15 @@ class ServiceController extends Controller
 
     private function cancelExtend($request)
     {
-        $extends = Extend::where('form_id', $request->id)->get();
-        if ($extends->isNotEmpty()) {
-            $detils = ExtendDetail::where('form_id', $request->id)->get();
-            $containers = Container::where('form_id', $request->id)->get();
-            $form = Form::find($request->id);
-            if ($form->tipe == 'I') {
-                $query = InvoiceImport::find($form->do_id);
-                $jobQuery = JobImport::where('inv_id', $query->id);
-            }elseif ($form->tipe == 'P') {
-                $query = Extend::find($form->do_id);
-                $jobQuery = JobExtend::where('inv_id', $query->id);
-            }
-            try {
-                DB::transaction(function() use($request, $extends, $detils, $containers, $form, $jobQuery) {
-                    foreach ($extends as $extend) {
-                        $extend->update([
-                            'lunas' => 'C',
-                            'invoice_date' => Carbon::now(),
-                        ]);
-                    }
-                    
-                    ExtendDetail::where('form_id', $request->id)->update(['lunas' => 'C']);
-                   
-                    // var_dump($containers);
-                    if ($containers->isNotEmpty()) {
-                        foreach ($containers as $cont) {
-                            $item = Item::find($cont->container_key);
-                            $oldJob = $jobQuery->where('container_key', $cont->container_key)->first();
-                            $item->update([
-                                'invoice_no' => $oldJob->Invoice->inv_no ?? null,
-                                'job_no' => $oldJob->job_no ?? null,
-                            ]);
-
-                            $jobQuery->where('container_key', $cont->container_key)->update(['extend_flag' => 'N']);
-                        }
-                    }
-                    
-                    $form->update([
-                        'done' => 'C'
-                    ]);
-                });
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Data canceled'
-                ]);
-            } catch (\Throwable $th) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Something wrong in: ' . $th->getMessage(),
-                ]);
-            }
+        // var_dump($request->all());
+        $extend = Extend::find($request->id);
+        if ($extend) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Data ditemukan',
+                'data' => $extend,
+                'type' => 'extend',
+            ]);
         }else {
             return response()->json([
                 'success' => false,
@@ -609,50 +703,14 @@ class ServiceController extends Controller
 
     private function cancelExport($request)
     {
-        $exports = InvoiceExport::where('form_id', $request->id)->get();
-        if ($exports->isNotEmpty()) {
-            $detils = ExportDetail::where('form_id', $request->id)->get();
-            $containers = Container::where('form_id', $request->id)->get();
-            $form = Form::find($request->id);
-            try {
-                DB::transaction(function() use($request, $exports, $detils, $containers, $form) {
-                    foreach ($exports as $export) {
-                        $export->update([
-                            'lunas' => 'C',
-                            'invoice_date' => Carbon::now(),
-                        ]);
-                    }
-                    
-                    ExportDetail::where('form_id', $request->id)->update(['lunas' => 'C']);
-                   
-                    // var_dump($containers);
-                    if ($containers->isNotEmpty()) {
-                        foreach ($containers as $cont) {
-                            $item = Item::find($cont->container_key);
-                            $item->update([
-                                'invoice_no' => null,
-                                'job_no' => null,
-                                'order_service' => null,
-                                'os_id' => null,
-                                'selected_do' => 'N',
-                            ]);
-                        }
-                    }
-                    
-                    $form->update([
-                        'done' => 'C'
-                    ]);
-                });
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Data canceled'
-                ]);
-            } catch (\Throwable $th) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Something wrong in: ' . $th->getMessage(),
-                ]);
-            }
+        $export = InvoiceExport::find($request->id);
+        if ($export) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Data ditemukan',
+                'data' => $export,
+                'type' => 'export',
+            ]);
         }else {
             return response()->json([
                 'success' => false,
@@ -1171,6 +1229,174 @@ class ServiceController extends Controller
                 'success' => false,
                 'message' => "Opss Something Wrong in " . $e->getMessage()
             ]);
+        }
+    }
+
+    public function ajukanCancel(Request $request)
+    {
+        $invoice = null;
+        if ($request->type === 'export') {
+            $invoice = InvoiceExport::find($request->id);
+        }
+        if ($request->type === 'import') {
+            $invoice = InvoiceImport::find($request->id);
+        }
+        if ($request->type === 'extend') {
+            $invoice = Extend::find($request->id);
+        }
+
+        if ($invoice !== null) {
+            try {
+                if ($invoice->status_cancel === 'Dalam Pengajuan') {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Sudah di ajukan dan dalam peninjauan'
+                    ]);
+                }
+
+                db::transaction(function() use ($request, $invoice){
+                    CancelLog::create([
+                        'invoice_id' => $invoice->id,  
+                        'proforma_no' => $invoice->proforma_no,  
+                        'inv_no' => $invoice->inv_no,  
+                        'type' => $request->type,
+                        'tanggal_pengajuan' => Carbon::now(),
+                        'alasan_pengajuan' => $request->alasan_pengajuan,
+                        'uid_pengajuan' => Auth::user()->id,
+                        'status' => 'N', 
+                    ]);
+
+                    $invoice->update([
+                        'status_cancel' => 'Dalam Pengajuan'
+                    ]);
+                });
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Aksi berhasil'
+                ]);
+                
+            } catch (\Throwable $th) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $th->getMessage()
+                ]);
+            }
+        }else {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data tidak ditemukan'
+            ]);
+        }
+    }
+
+
+
+    // Khusus Cancel
+    public function indexCancel()
+    {
+        $data['title'] = 'Approval Cancel Invoice';
+
+        return view('billingSystem.cancel.index', $data);
+    }
+
+    public function dataCancel(Request $request)
+    {
+        $data = CancelLog::with(['uid_pengajuan', 'uid'])->whereIn('status', $request->status);
+
+        return DataTables::of($data)
+        ->addColumn('action', function($data) {
+            return '
+                <div class="d-flex gap-1">
+                    <button type="button" class="btn btn-success btn-sm"
+                        onclick="terimaInvoice(this)" data-id="'.$data->id.'" data-proforma="'.$data->proforma_no.'" data-type="'.$data->type.'">
+                        <i class="fas fa-check"></i> Terima
+                    </button>
+
+                    <button type="button" class="btn btn-danger btn-sm"
+                        onclick="tolakInvoice(this)" data-id="'.$data->id.'" data-proforma="'.$data->proforma_no.'" data-type="'.$data->type.'">
+                        <i class="fas fa-times"></i> Tolak
+                    </button>
+                </div>
+            ';
+        })
+        ->rawColumns(['action'])
+        ->make(true);
+    }
+
+    public function postCancel(Request $request)
+    {
+        $request->validate([
+            'id' => 'required|integer',
+            'status' => 'required|in:Y,N',
+            'remark' => 'nullable|string',
+        ]); 
+
+        try {
+            // var_dump($request->all());
+            DB::transaction(function () use ($request) {    
+
+                $cancelLog = CancelLog::where('id', $request->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();    
+
+                // Cari invoice berdasarkan tipe
+                $invoice = match ($cancelLog->type) {
+                    'import' => InvoiceImport::findOrFail($cancelLog->invoice_id),
+                    'export' => InvoiceExport::findOrFail($cancelLog->invoice_id),
+                    'extend' => Extend::findOrFail($cancelLog->invoice_id),
+                    default => throw new \Exception('Tipe pembatalan tidak valid'),
+                };  
+
+                // Update log pembatalan
+                $cancelLog->update([
+                    'status' => $request->status,
+                    'remark' => $request->remark,
+                    'uid' => Auth::id(),
+                    'tanggal' => now(),
+                ]); 
+
+                if ($request->status === 'Y') { 
+
+                    $invoice->update([
+                        'status_cancel' => 'Di Setujui'
+                    ]); 
+
+                    // Jalankan proses pembatalan
+                    switch ($cancelLog->type) {
+                        case 'import':
+                            $this->pembatalanImport($cancelLog);
+                            break;  
+
+                        case 'extend':
+                            $this->pembatalanExtend($cancelLog);
+                            break;  
+
+                        case 'export':
+                            $this->pembatalanExport($cancelLog);
+                            break;
+                    }   
+
+                } else {    
+
+                    $invoice->update([
+                        'status_cancel' => 'Ditolak'
+                    ]); 
+
+                }
+            }); 
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Aksi berhasil'
+            ]); 
+
+        } catch (\Throwable $th) {  
+
+            return response()->json([
+                'success' => false,
+                'message' => $th->getMessage()
+            ], 500);
         }
     }
 }
