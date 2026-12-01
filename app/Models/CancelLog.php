@@ -12,7 +12,6 @@ class CancelLog extends Model
     public $timestamps = false;
     protected $fillable = [
                'invoice_id', 
-               'invoice_id', 
                'proforma_no',
                'inv_no',
                'type',

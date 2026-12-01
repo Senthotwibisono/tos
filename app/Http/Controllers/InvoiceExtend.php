@@ -144,7 +144,7 @@ class InvoiceExtend extends Controller
             }
         })
         ->addColumn('materai', function($inv){
-            if (($inv->grand_total >= 5000000) && ($inv->lunas === 'Y')) {
+            if (($inv->grand_total >= 5000000) && (in_array( $inv->lunas,['Y', 'P']))) {
                 # code...
                 return '<button class="btn btn-danger" data-type="X" data-id="'.$inv->id.'" onClick="materai(this)">Materai</button>';
             }else{
