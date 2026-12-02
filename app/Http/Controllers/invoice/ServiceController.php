@@ -1328,7 +1328,7 @@ class ServiceController extends Controller
     {
         $request->validate([
             'id' => 'required|integer',
-            'status' => 'required|in:Y,N',
+            'status' => 'required|in:Y,N,C',
             'remark' => 'nullable|string',
         ]); 
 

@@ -105,7 +105,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" id="" class="btn btn-danger ml-1" onClick="penolakan()"> <i class="bx bx-check d-block d-sm-none" disabled></i> <span class="d-none d-sm-block">Ajukan Pembatalan</span> </button>
+                <button type="button" id="" class="btn btn-danger ml-1" onClick="penolakan()"> <i class="bx bx-check d-block d-sm-none"></i> <span class="d-none d-sm-block">Ajukan Pembatalan</span> </button>
             </div>
         </div>
     </div>
@@ -137,7 +137,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" id="" class="btn btn-danger ml-1" onClick="persetujuan()"> <i class="bx bx-check d-block d-sm-none" disabled></i> <span class="d-none d-sm-block">Ajukan Pembatalan</span> </button>
+                <button type="button" id="" class="btn btn-danger ml-1" onClick="persetujuan()"> <i class="bx bx-check d-block d-sm-none"></i> <span class="d-none d-sm-block">Ajukan Pembatalan</span> </button>
             </div>
         </div>
     </div>

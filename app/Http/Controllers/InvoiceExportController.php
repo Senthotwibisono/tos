@@ -1605,7 +1605,7 @@ class InvoiceExportController extends Controller
             'pajak' => $invoice->pajak,
             'grand_total' => $invoice->grand_total,
             'order_by' => $invoice->order_by,
-            'lunas_oleh' => $invoice->lunas_id === null ? null : ($invoice->lunas_id == 0 ? 'Dibayar Otomatis dengan Virtual Account' : ($invoice->user_lunas->name ?? 'User not Found')),
+            'lunas_oleh' => $invoice->lunas_id === null ? ($invoice->user_piutang->name ?? 'User not Found') : ($invoice->lunas_id == 0 ? 'Dibayar Otomatis dengan Virtual Account' : ($invoice->user_lunas->name ?? 'User not Found')),
             'va' => $invoice->va ?? '',
             'lunas' => $invoice->lunas,
             'Form' => $invoice->Form
@@ -1624,7 +1624,7 @@ class InvoiceExportController extends Controller
             'pajak' => $invoice->pajak ?? null,
             'grand_total' => $invoice->grand_total ?? null,
             'order_by' => $invoice->order_by ?? null,
-            'lunas_oleh' => $invoice->lunas_id === null ? null : ($invoice->lunas_id == 0 ? 'Dibayar Otomatis dengan Virtual Account' : ($invoice->user_lunas->name ?? 'User not Found')),
+            'lunas_oleh' => $invoice->lunas_id === null ? ($invoice->user_piutang->name ?? 'User not Found') : ($invoice->lunas_id == 0 ? 'Dibayar Otomatis dengan Virtual Account' : ($invoice->user_lunas->name ?? 'User not Found')),
             'va' => $invoice->va ?? '',
             'lunas' => $invoice->lunas ?? null,
             'Form' => $invoice->Form ?? null

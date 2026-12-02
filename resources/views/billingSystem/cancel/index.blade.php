@@ -44,10 +44,13 @@
                         <th>Alasan Cancel</th>
                         <th>Pengajuan</th>
                         <th>Waktu Pengajuan</th>
-                        <th>Action</th>
+                        <th>Status</th>
+                        <th>Diproses Oleh</th>
+                        <th>Diproses Pada</th>
+                        <th>Remark</th>
                     </tr>
-                    <tr id="filter-row">
-                       @for ($i = 0; $i < 7; $i++)
+                    <tr id="filter-row2">
+                       @for ($i = 0; $i < 10; $i++)
                             <th></th>
                         @endfor
                     </tr>
@@ -158,6 +161,99 @@
         $('#tableListCancel').on('init.dt', function() {
             setTimeout(function() {
                 $('#tableListCancel').DataTable().columns.adjust();
+            }, 100);
+        });
+    });
+</script>
+<script>
+    $(document).ready(function() {
+        $('#tableHistoryCancel').DataTable({
+            lengthMenu: [
+                [10, 25, 50, 100, -1],
+                [10, 25, 50, 100, 'All']
+            ],
+            pageLength: 25,
+
+            layout: {
+                topStart: ['pageLength', 'buttons'],
+                topEnd: 'search',
+                bottomStart: 'info',
+                bottomEnd: 'paging'
+            },
+
+            buttons: [
+                'copy',
+                'csv',
+                excel,
+                pdf,
+                'print'
+            ],
+
+            orderCellsTop: true,
+            processing: true,
+            serverSide: true,
+            scrollX: true,
+            scrollY: '50vh',
+
+            ajax: {
+                url: "{{ route('invoiceService.cancel.data') }}",
+                data: {status : ['C', 'Y']}
+            },
+
+            columns: [
+                {className: 'text-center', data: 'proforma_no', name: 'proforma_no'},
+                {className: 'text-center', data: 'inv_no', name: 'inv_no'},
+                {className: 'text-center', data: 'type', name: 'type'},
+                {className: 'text-center', data: 'alasan_pengajuan', name: 'alasan_pengajuan',
+                    render: function(data, type, row) {
+                        if (type !== 'display') return data;
+
+                        return `<textarea class="form-control form-control-sm"
+                            rows="3" style="min-width: 250px; resize: vertical;" readonly>${data ?? ''}</textarea>`;
+                    }
+                },
+                {className: 'text-center', data: 'uid_pengajuan.name', name: 'uid_pengajuan.name'},
+                {className: 'text-center', data: 'tanggal_pengajuan', name: 'tanggal_pengajuan'},
+                {className: 'text-center', data: 'status', name: 'status',  
+                    render: function(data, type, row) {
+                        if (data === 'C') {
+                            return '<span class="badge bg-danger">Ditolak</span>';
+                        } else if (data === 'Y') {
+                            return '<span class="badge bg-success">Disetujui</span>';
+                        }
+                        return '-';
+                    }
+                },
+                {className: 'text-center', data: 'uid.name', name: 'uid.name'},
+                {className: 'text-center', data: 'tanggal', name: 'tanggal'},
+                {className: 'text-center', data: 'remark', name: 'remark', 
+                    render: function(data, type, row) {
+                        if (type !== 'display') return data;
+
+                        return `<textarea class="form-control form-control-sm"
+                            rows="3" style="min-width: 250px; resize: vertical;" readonly>${data ?? ''}</textarea>`;
+                    }
+                },
+            ],
+
+            initComplete: function() {
+                let api = this.api();
+
+                api.columns().every(function(index) {
+                    let column = this;
+                    let cell = $('#filter-row2 th').eq(index);
+                    $('<input type="text" class="form-control form-control-sm">')
+                        .appendTo(cell.empty())
+                        .on('keyup change', function() {
+                            column.search($(this).val()).draw();
+                        });
+                });
+            }
+        });
+
+        $('#tableHistoryCancel').on('init.dt', function() {
+            setTimeout(function() {
+                $('#tableHistoryCancel').DataTable().columns.adjust();
             }, 100);
         });
     });
