@@ -464,7 +464,7 @@ class TransactionController extends Controller
                 $lunasAt = ($lunas == 'Y') ? ($extend->lunas_at ? $extend->lunas_at : Carbon::now()) : $extend->lunas_at;
                 $invoiceDate = $extend->invoice_date ? $extend->invoice_date : (($lunas == 'Y') ? $lunasAt : $piutangAt);
                 $lunasId = ($lunas == 'Y') ? ($extend->lunas_id ? $extend->lunas_id : (Auth::user()->id ?? 0)) : $extend->lunas_id;
-                $piutangId = ($lunas == 'p') ? ($extend->piutang_id ? $extend->piutang_id : (Auth::user()->id ?? 0)) : $extend->piutang_id;
+                $piutangId = ($lunas == 'P') ? ($extend->piutang_id ? $extend->piutang_id : (Auth::user()->id ?? 0)) : $extend->piutang_id;
 
                 $noInvoice = ($extend->inv_no) ? $extend->inv_no : 'DS-'.$this->getNextInvoiceExtend();
                 $containerInvoice = Container::where('form_id', $extend->form_id)->get();

