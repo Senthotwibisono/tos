@@ -97,8 +97,8 @@ class GateImportController extends Controller
                   'yard_row' => $item->yard_row,
                   'yard_tier' => $item->yard_tier,
                   'truck_no' => $item->truck_no,
-                  'truck_in_date' => $item->truck_in_date ? Carbon::parse($item->truck_in_date)->format('Y-m-d') : null,
-                  'truck_out_date' => $item->truck_out_date ? Carbon::parse($item->truck_out_date)->format('Y-m-d') : null,
+                  'truck_in_date' => $this->safeDate($item->truck_in_date),
+                  'truck_out_date' => $this->safeDate($item->truck_out_date),
                   'oper_name' => Auth::user()->name,
                   'iso_code' => $item->iso_code,
                 ];
@@ -115,6 +115,19 @@ class GateImportController extends Controller
                 'success' => false,
                 'message' => $th->getMessage(),
             ]);
+        }
+    }
+
+    private function safeDate($date)
+    {
+        if (empty($date) || str_starts_with($date, '0000-00-00')) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($date)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            return null;
         }
     }
 

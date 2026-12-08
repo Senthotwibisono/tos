@@ -78,7 +78,7 @@
                         <div class="col-6">
                             <label>Container Size </label>
                             <div class="form-group">
-                                <select name="ctr_size" class="js-example-basic-single form-select select2">
+                                <select name="ctr_size" class="form-select">
                                     <option disable selected value>Pilih Satu!</option>
                                     <option value="20">20</option>
                                     <option value="21">21</option>
@@ -91,7 +91,7 @@
                        <div class="col-6">
                          <label>Container Status </label>
                          <div class="form-group">
-                             <select name="ctr_status" class="js-example-basic-single form-select select2">
+                             <select name="ctr_status" class="form-select">
                                  <option disable selected value>Pilih Satu!</option>
                                  <option value="FCL">FCL</option>
                                  <option value="MTY">MTY</option>
